@@ -15,6 +15,32 @@ const PROPERTY_SPEC_LABELS = {
   verifiable_monthly_income: 'Ingresos mensuales comprobables',
 };
 const PROPERTIES_API_URL = 'https://realtors-pro.free.beeceptor.com/properties';
+const LOCAL_PROPERTIES_URL = '/data/properties.json';
+
+async function fetchPropertiesCatalog() {
+  try {
+    const response = await fetch(PROPERTIES_API_URL);
+    if (!response.ok) {
+      throw new Error(`El catálogo respondió ${response.status}.`);
+    }
+    const catalog = await response.json();
+    if (!catalog || !Array.isArray(catalog.properties)) {
+      throw new Error('El catálogo de propiedades tiene un formato no válido.');
+    }
+    return catalog;
+  } catch (error) {
+    console.warn('No se pudo cargar el catálogo remoto; se utilizará el archivo local.', error);
+    const response = await fetch(LOCAL_PROPERTIES_URL);
+    if (!response.ok) {
+      throw new Error(`No se pudo cargar el catálogo local (${response.status}).`);
+    }
+    const catalog = await response.json();
+    if (!catalog || !Array.isArray(catalog.properties)) {
+      throw new Error('El catálogo local de propiedades tiene un formato no válido.');
+    }
+    return catalog;
+  }
+}
 
 function normalizePropertyIdentifier(value) {
   return value
@@ -24,6 +50,22 @@ function normalizePropertyIdentifier(value) {
     .trim()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
+}
+
+function getPropertyLocationText(property) {
+  const location = property.location;
+  if (typeof location === 'string') {
+    return location;
+  }
+  if (location && typeof location === 'object') {
+    const text = location.name || location.label || location.title || location.address
+      || location.description || location.city || location.place;
+    if (typeof text === 'string') {
+      return text;
+    }
+  }
+  return property.location_description || property.address
+    || (location && typeof location === 'object' ? 'Ubicación de la propiedad' : '');
 }
 
 function appendListItems(list, items) {
@@ -209,12 +251,13 @@ function renderPropertyVideos(videos) {
 
 function renderProperty(property) {
   const specs = property.technical_specs;
+  const location = getPropertyLocationText(property);
   document.title = `${property.name} | Realtor's Pro`;
   document.querySelector('meta[name="description"]').content =
-    `${property.name} en ${property.location}. Consulta características y opciones con Realtor's Pro.`;
+    `${property.name} en ${location}. Consulta características y opciones con Realtor's Pro.`;
   document.getElementById('property-name').textContent = property.name;
   document.getElementById('property-type').textContent = specs.type || 'Propiedad';
-  document.getElementById('property-location').textContent = property.location;
+  document.getElementById('property-location').textContent = location;
   document.getElementById('property-price').textContent =
     specs.reference_price || specs.starting_price || 'Precio por confirmar';
   document.getElementById('property-contact-link').href =
@@ -278,15 +321,7 @@ async function loadPropertyDetail() {
   }
 
   try {
-    const response = await fetch(PROPERTIES_API_URL);
-    if (!response.ok) {
-      throw new Error(`No se pudo cargar el catálogo de propiedades (${response.status}).`);
-    }
-
-    const catalog = await response.json();
-    if (!catalog || !Array.isArray(catalog.properties)) {
-      throw new Error('El catálogo de propiedades tiene un formato no válido.');
-    }
+    const catalog = await fetchPropertiesCatalog();
 
     const property = catalog.properties.find((item) =>
       normalizePropertyIdentifier(item.name) === requestedIdentifier
