@@ -453,6 +453,11 @@ function createPropertyRangeFilter(container, properties, config, onChange) {
     state,
     domainMin,
     domainMax,
+    set(min, max) {
+      state.min = min;
+      state.max = max;
+      update();
+    },
     reset() {
       state.min = domainMin;
       state.max = domainMax;
@@ -527,53 +532,154 @@ async function geocodeProperty(property, cachedCoordinates, searchLocation) {
   return coordinates;
 }
 
-function createPropertyFilters(properties, renderCards) {
+function createPropertyFilters(properties, selectedLocations, renderCards) {
   const toggleButton = document.getElementById('property-filters-toggle');
   const layout = document.querySelector('.property-catalog-layout');
   const sidebar = document.getElementById('property-filters-sidebar');
   const filterPanel = document.getElementById('property-filters-panel');
+  const activeFiltersContainer = document.getElementById('property-active-filters');
+  const activeFilterTags = document.getElementById('property-active-filter-tags');
   if (!toggleButton || !layout || !sidebar || !filterPanel) {
     return { filter: (items) => items };
   }
 
+  let isMobileDialogOpen = false;
+  let mobileDraftSnapshot = null;
+  const onFilterChange = () => {
+    if (!isMobileDialogOpen) {
+      renderCards();
+      renderActiveFilterTags();
+    }
+  };
   const ranges = new Map();
   const rangeContainer = document.getElementById('property-filter-ranges');
   PROPERTY_FILTERS.forEach((config) => {
-    const range = createPropertyRangeFilter(rangeContainer, properties, config, renderCards);
+    const range = createPropertyRangeFilter(rangeContainer, properties, config, onFilterChange);
     if (range) {
       ranges.set(config.key, range);
     }
   });
 
-  const selectedLocations = new Set();
   const clearLocationButton = document.getElementById('property-map-clear');
+  const locationOptions = document.getElementById('property-map-location-options');
   let map;
   let mapLoadPromise;
   let mapResizeObserver;
   let lastGeocodeRequestAt = 0;
   const propertyMarkers = [];
 
+  const renderActiveFilterTags = () => {
+    if (!activeFiltersContainer) {
+      return;
+    }
+    const tags = [];
+    ranges.forEach((range, key) => {
+      const { state, domainMin, domainMax } = range;
+      if (state.min === domainMin && state.max === domainMax) {
+        return;
+      }
+      const config = PROPERTY_FILTERS.find((item) => item.key === key);
+      if (config) {
+        tags.push({
+          type: 'range',
+          key,
+          label: `${config.label}: ${config.format(state.min)} – ${config.format(state.max)}`,
+          removeLabel: `Quitar filtro de ${config.label}`,
+        });
+      }
+    });
+    selectedLocations.forEach((key) => {
+      const property = properties.find((item) => normalizePropertyName(item.name) === key);
+      if (property) {
+        tags.push({
+          type: 'location',
+          key,
+          label: `Ubicación: ${property.name}`,
+          removeLabel: `Quitar filtro de ubicación ${property.name}`,
+        });
+      }
+    });
+
+    const tagElements = tags.map((tag) => {
+      const chip = document.createElement('span');
+      chip.className = 'property-active-filter';
+      const label = document.createElement('span');
+      label.textContent = tag.label;
+      chip.appendChild(label);
+
+      const removeButton = document.createElement('button');
+      removeButton.className = 'property-active-filter-remove';
+      removeButton.type = 'button';
+      removeButton.dataset.filterType = tag.type;
+      removeButton.dataset.filterKey = tag.key;
+      removeButton.setAttribute('aria-label', tag.removeLabel);
+      removeButton.textContent = '×';
+      const removeFilter = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!activeFiltersContainer.contains(removeButton)) {
+          return;
+        }
+        if (tag.type === 'range') {
+          ranges.get(tag.key)?.reset();
+        } else if (tag.type === 'location') {
+          selectedLocations.delete(tag.key);
+          updateLocationControls();
+        }
+        renderCards();
+        renderActiveFilterTags();
+      };
+      removeButton.addEventListener('pointerup', removeFilter);
+      removeButton.addEventListener('click', removeFilter);
+      chip.appendChild(removeButton);
+      return chip;
+    });
+    (activeFilterTags || activeFiltersContainer).replaceChildren(...tagElements);
+    activeFiltersContainer.hidden = tags.length === 0;
+  };
+
   const updateLocationControls = () => {
     clearLocationButton.classList.toggle('hidden', selectedLocations.size === 0);
-    propertyMarkers.forEach(({ marker, key, approximate }) => {
+    locationOptions?.querySelectorAll('button[data-location-key]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(selectedLocations.has(button.dataset.locationKey)));
+    });
+    propertyMarkers.forEach(({ marker, key, approximate, updatePopupButton }) => {
       marker.setStyle({
         color: selectedLocations.has(key) ? '#f5edd0' : (approximate ? '#e2c56b' : '#d4af37'),
         fillColor: selectedLocations.has(key) ? '#d4af37' : (approximate ? '#a67c24' : '#855f1f'),
         radius: selectedLocations.has(key) ? 10 : 8,
       });
-      marker.updatePopupButton();
+      updatePopupButton();
     });
+  };
+  const setLocationSelected = (property, isSelected) => {
+    const key = normalizePropertyName(property.name);
+    if (isSelected) {
+      selectedLocations.add(key);
+    } else {
+      selectedLocations.delete(key);
+    }
+    updateLocationControls();
+    onFilterChange();
   };
   const toggleLocation = (property) => {
     const key = normalizePropertyName(property.name);
-    if (selectedLocations.has(key)) {
-      selectedLocations.delete(key);
-    } else {
-      selectedLocations.add(key);
-    }
-    updateLocationControls();
-    renderCards();
+    setLocationSelected(property, !selectedLocations.has(key));
   };
+  if (locationOptions) {
+    locationOptions.replaceChildren(...properties.map((property) => {
+      const option = document.createElement('button');
+      option.className = 'property-map-location-option';
+      option.type = 'button';
+      option.dataset.locationKey = normalizePropertyName(property.name);
+      option.setAttribute('aria-pressed', 'false');
+      option.textContent = property.name;
+      option.addEventListener('click', () => {
+        setLocationSelected(property, !selectedLocations.has(option.dataset.locationKey));
+      });
+      return option;
+    }));
+  }
 
   const searchLocation = async (query) => {
     const elapsed = Date.now() - lastGeocodeRequestAt;
@@ -705,6 +811,7 @@ function createPropertyFilters(properties, renderCards) {
             fillOpacity: 0.95,
           },
         ).addTo(map);
+        marker.on('click', () => toggleLocation(property));
 
         const popup = document.createElement('div');
         popup.className = 'property-map-popup';
@@ -759,39 +866,113 @@ function createPropertyFilters(properties, renderCards) {
     await mapLoadPromise;
   };
 
-  toggleButton.addEventListener('click', () => {
-    const isOpen = toggleButton.getAttribute('aria-expanded') === 'true';
-    const shouldOpen = !isOpen;
-    toggleButton.setAttribute('aria-expanded', String(shouldOpen));
-    layout.classList.toggle('filters-open', shouldOpen);
-    sidebar.setAttribute('aria-hidden', String(!shouldOpen));
-    filterPanel.hidden = !shouldOpen;
+  const setFilterPanelOpenState = (isOpen) => {
+    toggleButton.setAttribute('aria-expanded', String(isOpen));
+    filterPanel.hidden = !isOpen;
+  };
+  const restoreMobileDraft = () => {
+    if (!mobileDraftSnapshot) {
+      return;
+    }
+    mobileDraftSnapshot.ranges.forEach(({ key, min, max }) => {
+      ranges.get(key)?.set(min, max);
+    });
+    selectedLocations.clear();
+    mobileDraftSnapshot.locations.forEach((key) => selectedLocations.add(key));
+    mobileDraftSnapshot = null;
+    updateLocationControls();
+  };
+  const closeMobileDialog = (applyChanges) => {
+    if (applyChanges) {
+      mobileDraftSnapshot = null;
+    } else {
+      restoreMobileDraft();
+    }
+    isMobileDialogOpen = false;
+    sidebar.close();
+    setFilterPanelOpenState(false);
+    renderCards();
+    renderActiveFilterTags();
+  };
+  const openFilterPanel = () => {
+    const isMobile = window.matchMedia('(max-width: 767px)').matches;
+    setFilterPanelOpenState(true);
+    if (isMobile) {
+      mobileDraftSnapshot = {
+        ranges: [...ranges.entries()].map(([key, range]) => ({
+          key,
+          min: range.state.min,
+          max: range.state.max,
+        })),
+        locations: [...selectedLocations],
+      };
+      isMobileDialogOpen = true;
+      sidebar.showModal();
+    } else {
+      layout.classList.add('filters-open');
+      sidebar.show();
+    }
 
-    if (shouldOpen) {
-      waitForSidebarExpansion().then(() => {
-        if (toggleButton.getAttribute('aria-expanded') === 'true') {
-          return loadPropertyMap();
-        }
-        return null;
-      }).then(() => {
-        if (map && toggleButton.getAttribute('aria-expanded') === 'true') {
-          map.invalidateSize({ pan: false });
-        }
-      }).catch((error) => {
-        console.warn('Ocurrió un error al cargar el mapa de propiedades.', error);
-      });
+    waitForSidebarExpansion().then(() => {
+      if (sidebar.open) {
+        return loadPropertyMap();
+      }
+      return null;
+    }).then(() => {
+      if (map && sidebar.open) {
+        map.invalidateSize({ pan: false });
+      }
+    }).catch((error) => {
+      console.warn('Ocurrió un error al cargar el mapa de propiedades.', error);
+    });
+  };
+  const closeFilterPanel = () => {
+    if (isMobileDialogOpen) {
+      closeMobileDialog(false);
+      return;
+    }
+    layout.classList.remove('filters-open');
+    sidebar.close();
+    setFilterPanelOpenState(false);
+  };
+
+  toggleButton.addEventListener('click', () => {
+    if (sidebar.open) {
+      closeFilterPanel();
+    } else {
+      openFilterPanel();
+    }
+  });
+  document.getElementById('property-filters-close')?.addEventListener('click', () => {
+    closeMobileDialog(false);
+  });
+  document.getElementById('property-filters-cancel')?.addEventListener('click', () => {
+    closeMobileDialog(false);
+  });
+  document.getElementById('property-filters-apply')?.addEventListener('click', () => {
+    closeMobileDialog(true);
+  });
+  sidebar.addEventListener('cancel', (event) => {
+    if (isMobileDialogOpen) {
+      event.preventDefault();
+      closeMobileDialog(false);
+    }
+  });
+  sidebar.addEventListener('click', (event) => {
+    if (isMobileDialogOpen && event.target === sidebar) {
+      closeMobileDialog(false);
     }
   });
   clearLocationButton.addEventListener('click', () => {
     selectedLocations.clear();
     updateLocationControls();
-    renderCards();
+    onFilterChange();
   });
   document.getElementById('property-filters-reset').addEventListener('click', () => {
     ranges.forEach((range) => range.reset());
     selectedLocations.clear();
     updateLocationControls();
-    renderCards();
+    onFilterChange();
   });
 
   return {
@@ -809,8 +990,7 @@ function createPropertyFilters(properties, renderCards) {
             }
           }
         }
-        return selectedLocations.size === 0
-          || selectedLocations.has(normalizePropertyName(property.name));
+        return true;
       });
     },
   };
@@ -842,11 +1022,17 @@ async function renderPropertyCards() {
     });
 
     const galleryImages = await galleryImagesPromise;
+    const selectedLocations = new Set();
     let filterController;
     const renderCards = () => {
-      const visibleProperties = filterController
-        ? filterController.filter(catalog.properties)
+      const locationFilteredProperties = selectedLocations.size
+        ? catalog.properties.filter((property) =>
+          selectedLocations.has(normalizePropertyName(property.name))
+        )
         : catalog.properties;
+      const visibleProperties = filterController
+        ? filterController.filter(locationFilteredProperties)
+        : locationFilteredProperties;
       containers.forEach((container) => {
         const fragment = document.createDocumentFragment();
         visibleProperties.forEach((property) => {
@@ -870,7 +1056,7 @@ async function renderPropertyCards() {
         empty.classList.toggle('hidden', visibleProperties.length > 0);
       }
     };
-    filterController = createPropertyFilters(catalog.properties, renderCards);
+    filterController = createPropertyFilters(catalog.properties, selectedLocations, renderCards);
     renderCards();
     statuses.forEach((status) => status.remove());
   } catch (error) {

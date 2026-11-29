@@ -43,14 +43,22 @@
       <div class="property-catalog-layout">
         <div class="property-results-column">
           <p data-property-status role="status" class="text-gold-100/60">Cargando propiedades...</p>
+          <div id="property-active-filters" class="property-active-filters" role="group" aria-label="Filtros aplicados" aria-live="polite" hidden>
+            <p class="property-active-filters-hint">Para quitar los filtros, pulsa «Restablecer filtros» en el popup y después «Aplicar filtros».</p>
+            <div id="property-active-filter-tags" class="property-active-filter-tags"></div>
+          </div>
           <p id="property-filter-count" role="status" class="text-sm text-gold-100/60 hidden"></p>
           <p id="property-filter-empty" role="status" class="text-gold-100/60 hidden">No hay propiedades que coincidan con los filtros seleccionados.</p>
           <div data-property-cards="featured" class="property-cards-flex"></div>
           <p class="mt-10 text-sm text-gold-100/50">Disponibilidad y precios sujetos a confirmación. Cada operación requiere revisión de documentación y condiciones vigentes.</p>
           <a href="/#contacto" class="mt-4 inline-block border border-gold-400 px-6 py-3 text-sm font-semibold uppercase tracking-wider text-gold-300">Solicitar asesoría</a>
         </div>
-        <aside id="property-filters-sidebar" class="property-filters-sidebar" aria-label="Filtros de propiedades" aria-hidden="true">
+        <dialog id="property-filters-sidebar" class="property-filters-sidebar" aria-label="Filtros de propiedades">
           <div id="property-filters-panel" class="property-filters-panel" hidden>
+            <div class="property-filters-mobile-heading">
+              <h2 class="font-display text-2xl text-gold-100">Filtrar propiedades</h2>
+              <button id="property-filters-close" class="property-filters-close" type="button" aria-label="Cerrar filtros">&times;</button>
+            </div>
             <div id="property-filter-ranges" class="property-filter-ranges"></div>
             <button id="property-filters-reset" class="property-map-clear" type="button">Restablecer filtros</button>
             <section class="property-location-filter" aria-labelledby="property-map-heading">
@@ -59,10 +67,16 @@
                 <p class="mt-1 text-xs text-gold-100/60">Selecciona una propiedad en el mapa para filtrar por ubicación.</p>
               </div>
               <div id="property-map" class="property-map" role="region" aria-label="Mapa de propiedades en Puerto Vallarta y Bahía de Banderas"></div>
+              <p class="text-xs text-gold-100/60">También puedes seleccionar una propiedad directamente:</p>
+              <div id="property-map-location-options" class="property-map-location-options" aria-label="Propiedades para filtrar por ubicación"></div>
               <button id="property-map-clear" class="property-map-clear hidden" type="button">Quitar filtro de ubicación</button>
             </section>
+            <div class="property-filters-actions">
+              <button id="property-filters-cancel" class="property-filters-cancel" type="button">Cancelar</button>
+              <button id="property-filters-apply" class="property-filters-apply" type="button">Aplicar filtros</button>
+            </div>
           </div>
-        </aside>
+        </dialog>
       </div>
     </div>
   </section>
