@@ -332,7 +332,32 @@ async function loadPropertyDetail() {
     }
 
     renderProperty(property);
-    window.realtorsMetaPixel?.trackProperty(property);
+    if (window.fbq) {
+      const id = normalizePropertyIdentifier(property.name);
+      const specs = property.technical_specs || {};
+      const rawPrice = specs.reference_price || specs.starting_price;
+      const priceMatch = typeof rawPrice === 'string' ? rawPrice.match(/[\d,.]+/) : null;
+      const price = typeof rawPrice === 'number'
+        ? rawPrice
+        : priceMatch
+          ? Number(priceMatch[0].replace(/,/g, ''))
+          : undefined;
+      const event = {
+        content_ids: [id],
+        content_type: 'product',
+        content_name: property.name,
+        content_category: specs.type || 'Real Estate',
+        contents: [{ id, quantity: 1 }],
+      };
+
+      if (Number.isFinite(price)) {
+        event.value = price;
+        event.currency = 'MXN';
+        event.contents[0].item_price = price;
+      }
+
+      window.fbq('track', 'ViewContent', event);
+    }
   } catch (error) {
     console.error('Error al cargar el detalle de la propiedad:', error);
     status.textContent = 'No fue posible cargar la propiedad. Intenta nuevamente más tarde.';

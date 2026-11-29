@@ -1022,7 +1022,18 @@ async function renderPropertyCards() {
     });
 
     const galleryImages = await galleryImagesPromise;
-    window.realtorsMetaPixel?.trackPropertyCatalog(catalog.properties, 'Catálogo de propiedades');
+    if (window.fbq) {
+      const propertyIds = catalog.properties
+        .filter((property) => property && property.name)
+        .map((property) => normalizePropertyName(property.name));
+      window.fbq('track', 'ViewContent', {
+        content_ids: propertyIds,
+        content_type: 'product',
+        content_name: 'Catálogo de propiedades',
+        content_category: 'Real Estate',
+        contents: propertyIds.map((id) => ({ id, quantity: 1 })),
+      });
+    }
     const selectedLocations = new Set();
     let filterController;
     const renderCards = () => {

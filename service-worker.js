@@ -1,4 +1,4 @@
-const CACHE_NAME = 'realtors-pro-v19';
+const CACHE_NAME = 'realtors-pro-v20';
 const APP_SHELL = [
   '/',
   '/site.webmanifest',
@@ -7,7 +7,6 @@ const APP_SHELL = [
   '/icon.svg',
   '/favicon.ico',
   '/favicon.svg',
-  '/js/meta-pixel.js',
   '/js/property-cards.js',
   '/js/property-detail.js',
   '/data/properties.json',
