@@ -332,6 +332,7 @@ async function loadPropertyDetail() {
     }
 
     renderProperty(property);
+    window.realtorsMetaPixel?.trackProperty(property);
   } catch (error) {
     console.error('Error al cargar el detalle de la propiedad:', error);
     status.textContent = 'No fue posible cargar la propiedad. Intenta nuevamente más tarde.';
