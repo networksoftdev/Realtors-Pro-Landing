@@ -1022,6 +1022,7 @@ async function renderPropertyCards() {
     });
 
     const galleryImages = await galleryImagesPromise;
+    window.realtorsMetaPixel?.trackPropertyCatalog(catalog.properties, 'Catálogo de propiedades');
     const selectedLocations = new Set();
     let filterController;
     const renderCards = () => {
