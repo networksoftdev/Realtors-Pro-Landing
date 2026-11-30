@@ -260,8 +260,19 @@ function renderProperty(property) {
   document.getElementById('property-location').textContent = location;
   document.getElementById('property-price').textContent =
     specs.reference_price || specs.starting_price || 'Precio por confirmar';
+  const contactParameters = new URLSearchParams({
+    propiedad: property.name,
+    ubicacion: location,
+    tipo: specs.type || 'Propiedad',
+    precio: specs.reference_price || specs.starting_price || 'Precio por confirmar',
+  });
+  ['area', 'built_area', 'bedrooms', 'bathrooms', 'parking'].forEach((key) => {
+    if (specs[key]) {
+      contactParameters.set(key, specs[key]);
+    }
+  });
   document.getElementById('property-contact-link').href =
-    `/?propiedad=${encodeURIComponent(property.name)}#contacto`;
+    `/?${contactParameters.toString()}#contacto`;
   renderPropertyVideos(property.videos);
 
   const description = property.location_description;
