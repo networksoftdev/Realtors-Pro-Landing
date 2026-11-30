@@ -26,6 +26,7 @@ module.exports = merge(common, {
         { from: 'site.webmanifest', to: 'site.webmanifest' },
         { from: 'js/property-cards.js', to: 'js/property-cards.js' },
         { from: 'js/property-detail.js', to: 'js/property-detail.js' },
+        { from: 'js/contact-form.js', to: 'js/contact-form.js' },
         { from: 'property', to: 'property' },
         { from: 'buying', to: 'buying' },
         { from: 'renting', to: 'renting' },
