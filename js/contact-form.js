@@ -84,6 +84,12 @@ function initializeContactForm() {
   }
 
   const interest = document.getElementById('mensaje');
+  const submitButton = form.querySelector('button[type="submit"]');
+  const updateSubmitButton = () => {
+    submitButton.textContent = interest.value.trim()
+      ? 'Enviar solicitud'
+      : 'Escribe tu solicitud';
+  };
   const parameters = new URLSearchParams(window.location.search);
   const propertyName = parameters.get('propiedad') || parameters.get('property');
   const initialInterest = propertyName
@@ -99,9 +105,12 @@ function initializeContactForm() {
     })
     : CONTACT_FORM_DEFAULT_INTEREST;
   interest.value = initialInterest;
+  updateSubmitButton();
+  interest.addEventListener('input', updateSubmitButton);
   const interestReady = getContactPropertyInterest(parameters).then((text) => {
     if (interest.value === initialInterest) {
       interest.value = text;
+      updateSubmitButton();
     }
   });
 
@@ -123,6 +132,9 @@ function initializeContactForm() {
     const whatsappNumber = document.querySelector('[data-whatsapp-number]').dataset.whatsappNumber;
     const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 
+    if (typeof window.fbq === 'function') {
+      window.fbq('track', 'CompleteRegistration');
+    }
     window.location.assign(whatsappUrl);
   });
 }

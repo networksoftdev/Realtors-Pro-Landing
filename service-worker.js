@@ -1,4 +1,4 @@
-const CACHE_NAME = 'realtors-pro-v21';
+const CACHE_NAME = 'realtors-pro-v22';
 const APP_SHELL = [
   '/',
   '/site.webmanifest',
